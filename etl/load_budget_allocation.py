@@ -5,7 +5,7 @@ sys.path.append(str(ROOT_FOLDER_LOCATION))
 
 import pandas as pd
 
-from plugins.google_bigquery import internalGoogleBigqueryLoader
+from plugins.google_bigquery import InternalGoogleBigqueryLoader
 
 def load_budget_allocation(
     *,
@@ -40,7 +40,7 @@ def load_budget_allocation(
         f"{direction}..."
     )
 
-    loader = internalGoogleBigqueryLoader()
+    loader = InternalGoogleBigqueryLoader()
 
     loader.load(
         df=df,

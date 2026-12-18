@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path
-ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[2]
+ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT_FOLDER_LOCATION))
 
 from datetime import (
@@ -13,7 +13,7 @@ import uuid
 from google.api_core.exceptions import NotFound
 from google.cloud import bigquery
 
-class internalGoogleBigqueryLoader:
+class InternalGoogleBigqueryLoader:
     """
     Internal Google BigQuery Loader
     ---
@@ -21,8 +21,8 @@ class internalGoogleBigqueryLoader:
         1. Initialize BigQuery client
         2. Check dataset existence
         3. Check table existence
-        4. Apply INSERT/UPSERT DML
-        5. Writer data into table
+        4. Resolve INSERT/UPSERT conflict
+        5. Write data into table
     ---
     Returns:
         None
@@ -31,6 +31,7 @@ class internalGoogleBigqueryLoader:
 # 1.1. Initialize
     def __init__(self) -> None:
         self.client: bigquery.Client | None = None
+
         self.project: str | None = None
 
 # 1.2. Loader
@@ -50,13 +51,13 @@ class internalGoogleBigqueryLoader:
         project, dataset, _ = direction.split(".")
 
         if not self._check_dataset_exist(project, dataset):
-            
+
             self._create_new_dataset(project, dataset)
 
         table_exists = self._check_table_exist(direction)
 
         if not table_exists:
-            
+
             self._create_new_table(
                 direction=direction,
                 df=df,
@@ -81,64 +82,64 @@ class internalGoogleBigqueryLoader:
 
     # 1.3.1. Initialize client
     def _init_client(
-            self, 
-            direction: str
-            ) -> None:
-        
+        self,
+        direction: str,
+    ) -> None:
+
         if self.client:
-            
+
             return
 
         try:
-            
+
             print(
                 "🔍 [PLUGIN] Initializing Google BigQuery client with direction "
                 f"{direction}..."
             )
 
             parts = direction.split(".")
-            
+
             if len(parts) != 3:
-            
+
                 raise ValueError(
                     "❌ [PLUGIN] Failed to initialize Google BigQuery client due to direction "
                     f"{direction} does not comply with project.dataset.table format."
                 )
 
             project, _, _ = parts
-            
+
             self.project = project
-            
+
             self.client = bigquery.Client(project=project)
-            
+
             print(
-                "✅ [PLUGIN] Successfull initialized Google BigQuery client for project "
+                "✅ [PLUGIN] Successfully initialized Google BigQuery client for project "
                 f"{project}."
             )
-        
+
         except Exception as e:
-            
+
             raise RuntimeError(
                 "❌ [PLUGIN] Failed to initialize Google BigQuery client for direction "
                 f"{direction} due to "
-                f"{str(e)}."
-            )
+                f"{e}."
+            ) from e
 
     # 1.3.2. Check dataset existence
     def _check_dataset_exist(
-            self, 
-            project: str, 
-            dataset: str
-            ) -> bool:
-        
+        self,
+        project: str,
+        dataset: str,
+    ) -> bool:
+
         full_dataset_id = f"{project}.{dataset}"
 
         try:
-            
+
             print(
                 "🔍 [PLUGIN] Validating Google BigQuery dataset "
                 f"{full_dataset_id} existence..."
-            ) 
+            )
 
             self.client.get_dataset(full_dataset_id)
 
@@ -150,49 +151,49 @@ class internalGoogleBigqueryLoader:
             return True
 
         except NotFound:
-            
+
             print(
                 "⚠️ [PLUGIN] Failed to find Google BigQuery dataset "
-                f"{full_dataset_id} then dataset creation will be proceeding..."
+                f"{full_dataset_id} then dataset creation will proceed..."
             )
-            
+
             return False
 
     # 1.3.3. Create dataset if not exist
     def _create_new_dataset(
-            self, 
-            project: str, 
-            dataset: str,
-            location: str = "asia-southeast1",
-            ) -> None:
-        
+        self,
+        project: str,
+        dataset: str,
+        location: str = "asia-southeast1",
+    ) -> None:
+
         full_dataset_id = f"{project}.{dataset}"
-        
+
         try:
-            
+
             print(
                 "🔍 [PLUGIN] Creating Google BigQuery dataset "
                 f"{full_dataset_id}..."
-            ) 
+            )
 
             dataset_config = bigquery.Dataset(full_dataset_id)
-            
+
             dataset_config.location = location
-            
+
             self.client.create_dataset(dataset_config, exists_ok=True)
 
             print(
                 "✅ [PLUGIN] Successfully created Google BigQuery dataset "
                 f"{full_dataset_id}."
-            ) 
+            )
 
         except Exception as e:
-            
+
             raise RuntimeError(
                 "❌ [PLUGIN] Failed to create Google BigQuery dataset "
                 f"{full_dataset_id} due to "
-                f"{str(e)}."
-            )  
+                f"{e}."
+            ) from e
 
     # 1.3.4. Infer DataFrame schema
     @staticmethod
@@ -208,7 +209,7 @@ class internalGoogleBigqueryLoader:
         for col in df.columns:
 
             series = df[col]
-            
+
             dtype = series.dtype
 
             print(
@@ -219,54 +220,55 @@ class internalGoogleBigqueryLoader:
 
             try:
 
-                # Priority strings ID columns
+                # Prioritize STRING type for ID columns
                 if col.lower().endswith("_id") or col.lower() in ["id"]:
 
                     print(
-                        f"⚠️ [PLUGIN] Column {col} detected as ID field then forcing to STRING type..."
+                        "⚠️ [PLUGIN] Column "
+                        f"{col} detected as ID field then forcing to STRING type..."
                     )
 
                     bq_type = "STRING"
 
                 elif pd.api.types.is_integer_dtype(dtype):
-                    
+
                     bq_type = "INT64"
 
                 elif pd.api.types.is_float_dtype(dtype):
-                    
+
                     bq_type = "FLOAT64"
 
                 elif pd.api.types.is_bool_dtype(dtype):
-                    
+
                     bq_type = "BOOL"
 
                 elif pd.api.types.is_datetime64_any_dtype(dtype):
-                    
+
                     bq_type = "TIMESTAMP"
 
                 else:
-                    
+
                     non_null = series.dropna()
 
                     if non_null.empty:
-                    
+
                         bq_type = "STRING"
 
                     else:
-                        
+
                         # Get random DataFrame sample
                         if len(non_null) <= 200:
-                            
+
                             sample = non_null
-                        
+
                         else:
-                        
+
                             head_sample = non_null.head(50)
-                        
+
                             tail_sample = non_null.tail(50)
-                        
+
                             random_sample = non_null.sample(n=100, random_state=42)
-                        
+
                             sample = pd.concat([head_sample, tail_sample, random_sample])
 
                         if sample.map(lambda x: isinstance(x, date) and not isinstance(x, datetime)).all():
@@ -291,7 +293,7 @@ class internalGoogleBigqueryLoader:
                             sample_str = sample_str.replace("", pd.NA).dropna()
 
                             if sample_str.empty:
-                                
+
                                 bq_type = "STRING"
 
                             else:
@@ -308,25 +310,27 @@ class internalGoogleBigqueryLoader:
 
                                     # Infer FLOAT if explicit decimal pattern
                                     if sample_str.str.contains(r"\.").any():
-                                        
+
                                         try:
-                                        
+
                                             sample_str.astype(float)
-                                        
+
                                             bq_type = "FLOAT64"
-                                        
-                                        except:
-                                        
+
+                                        except ValueError:
+
                                             bq_type = "STRING"
+
                                     else:
-                                        
+
                                         bq_type = "STRING"
+
                         else:
 
                             bq_type = "STRING"
 
                 print(
-                    f"✅ [PLUGIN] Successfully inferred schema for column "
+                    "✅ [PLUGIN] Successfully inferred schema for column "
                     f"{col} from dtype "
                     f"{dtype} to Google BigQuery type "
                     f"{bq_type}."
@@ -334,12 +338,13 @@ class internalGoogleBigqueryLoader:
 
                 schema.append(
                     bigquery.SchemaField(
-                        col, 
+                        col,
                         bq_type
                     )
                 )
 
             except Exception as e:
+
                 raise RuntimeError(
                     "❌ [PLUGIN] Failed to infer schema for column "
                     f"{col} with dtype "
@@ -351,35 +356,35 @@ class internalGoogleBigqueryLoader:
 
     # 1.3.5. Check table existence
     def _check_table_exist(
-            self, 
-            direction: str
-            ) -> bool:
-        
+        self,
+        direction: str,
+    ) -> bool:
+
         try:
-            
+
             print(
-                "🔍 [PLUGIN] Validating Google BigQuery table " 
+                "🔍 [PLUGIN] Validating Google BigQuery table "
                 f"{direction} existence..."
             )
-            
+
             self._init_client(direction)
-            
+
             self.client.get_table(direction)
-            
+
             print(
-                "✅ [PLUGIN] Successfully validated Google BigQuery table " 
+                "✅ [PLUGIN] Successfully validated Google BigQuery table "
                 f"{direction} existence."
-            ) 
+            )
 
             return True
 
         except NotFound:
-            
+
             print(
                 "⚠️ [PLUGIN] Failed to find Google BigQuery table "
-                f"{direction} then table creation will be proceeding..."
-            ) 
-            
+                f"{direction} then table creation will proceed..."
+            )
+
             return False
 
     # 1.3.6. Create new table
@@ -391,15 +396,15 @@ class internalGoogleBigqueryLoader:
         partition: dict | None = None,
         cluster: list[str] | None = None,
     ) -> None:
-        
+
         try:
 
             try:
-                
+
                 schema = self._infer_df_schema(df)
-            
+
             except Exception as e:
-            
+
                 raise RuntimeError(
                     "❌ [PLUGIN] Failed to create Google BigQuery table due to schema inference failure."
                 ) from e
@@ -417,30 +422,30 @@ class internalGoogleBigqueryLoader:
             )
 
             if partition:
-            
+
                 table.time_partitioning = bigquery.TimePartitioning(
                     type_=bigquery.TimePartitioningType.DAY,
                     field=partition["field"],
                 )
 
             if cluster:
-            
+
                 table.clustering_fields = cluster
 
             self.client.create_table(table)
-            
+
             print(
                 "✅ [PLUGIN] Successfully created Google BigQuery table "
                 f"{direction}."
             )
-        
+
         except Exception as e:
-            
+
             raise RuntimeError(
                 "❌ [PLUGIN] Failed to create Google BigQuery table "
                 f"{direction} due to "
-                f"{str(e)}."
-            )
+                f"{e}."
+            ) from e
 
     # 1.3.7. Handle table conflict
     def _handle_table_conflict(
@@ -454,60 +459,61 @@ class internalGoogleBigqueryLoader:
     ) -> None:
 
         if mode == "insert":
-            
+
             print(
                 "⚠️ [PLUGIN] Applied INSERT upload mode for conflict handling then existing records deletion in Google BigQuery table "
                 f"{direction} will be skipped."
             )
-            
+
             return
 
         if mode == "upsert":
-            
+
             if table_exists is False:
-            
+
                 print(
                     "⚠️ [PLUGIN] Applied UPSERT upload mode for conflict handling for new Google BigQuery table "
-                    f"{direction} then existing records deletion will be skipped. "
+                    f"{direction} then existing records deletion will be skipped."
                 )
-            
+
                 return
 
             if not keys:
-                
+
                 raise ValueError(
-                    "❌ [PLUGIN] Failed to apply UPSERT conflict handling due to deduplication keys is required for Google BigQuery table "
+                    "❌ [PLUGIN] Failed to apply UPSERT conflict handling due to missing deduplication keys for Google BigQuery table "
                     f"{direction}."
                 )
 
             print(
                 "🔄 [PLUGIN] Applying UPSERT for Google BigQuery table "
-                f"{direction} with {keys} key(s)..."
+                f"{direction} with "
+                f"{keys} key(s)..."
             )
 
             missing = [k for k in keys if k not in df.columns]
-            
+
             if missing:
-            
+
                 raise ValueError(
                     "❌ [PLUGIN] Failed to validate deduplication keys in DataFrame due to "
                     f"{missing} missing key(s)."
                 )
 
             df_to_delete = df[keys].dropna().drop_duplicates()
-            
+
             if df_to_delete.empty:
-            
+
                 print(
                     "⚠️ [PLUGIN] Applied UPSERT conflict handling but no keys found in DataFrame then existing records in Google BigQuery table "
                     f"{direction} will be skipped."
                 )
-                
+
                 return
 
         # Single delete using parameterized query
             if len(keys) == 1:
-                
+
                 key = keys[0]
 
                 table = self.client.get_table(direction)
@@ -520,7 +526,7 @@ class internalGoogleBigqueryLoader:
 
                     raise ValueError(
                         "❌ [PLUGIN] Failed to find key "
-                        f"{key} not found in Google BigQuery schema."
+                        f"{key} in Google BigQuery schema."
                     )
 
                 values = df_to_delete[key].dropna().tolist()
@@ -530,7 +536,7 @@ class internalGoogleBigqueryLoader:
                     return
 
                 try:
-                    
+
                     if bq_type == "INT64":
 
                         values = [int(v) for v in values]
@@ -571,19 +577,19 @@ class internalGoogleBigqueryLoader:
                         "❌ [PLUGIN] Failed to normalize values for key "
                         f"{key} due to "
                         f"{e}."
-                    )
+                    ) from e
 
                 print(
                     "🔍 [PLUGIN] Deleting existing row(s) in Google BigQuery table "
                     f"{direction} using key "
                     f"{key}..."
                 )
-                
+
                 query_delete_exist = f"""
                     DELETE FROM `{direction}`
                     WHERE {key} IN UNNEST(@values)
                 """
-                
+
                 job_delete_exist = self.client.query(
                     query_delete_exist,
                     job_config=bigquery.QueryJobConfig(
@@ -596,31 +602,32 @@ class internalGoogleBigqueryLoader:
                         ]
                     ),
                 )
-                
+
                 job_delete_exist.result()
-                
+
                 deleted_rows = job_delete_exist.num_dml_affected_rows or 0
 
                 print(
                     "✅ [PLUGIN] Successfully deleted "
                     f"{deleted_rows} row(s) in Google BigQuery table "
-                    f"{direction} using parameterized query with key {key}."
+                    f"{direction} using parameterized query with key "
+                    f"{key}."
                 )
 
                 return
 
         # Batch delete using temporary table
             project, dataset, _ = direction.split(".")
-            
+
             temp_table = (
                 f"{project}.{dataset}._tmp_delete_keys_"
                 f"{uuid.uuid4().hex[:8]}"
             )
 
             for k in keys:
-            
+
                 if df_to_delete[k].dtype != df[k].dtype:
-            
+
                     raise TypeError(
                         "❌ [PLUGIN] Failed to delete existing records in Google BigQuery table "
                         f"{direction} due to dtype mismatch on key "
@@ -629,51 +636,51 @@ class internalGoogleBigqueryLoader:
                         f"{df[k].dtype} in direction."
                     )
 
-            self.client.load_table_from_dataframe(
-                df_to_delete,
-                temp_table,
-                job_config=bigquery.LoadJobConfig(
-                    write_disposition="WRITE_TRUNCATE"
-                ),
-            ).result()
-
-            join_condition = " AND ".join(
-                [f"main.{k} = temp.{k}" for k in keys]
-            )
-
-            query_check_exist = f"""
-                SELECT COUNT(1) AS cnt
-                FROM `{direction}` AS main
-                WHERE EXISTS (
-                    SELECT 1
-                    FROM `{temp_table}` AS temp
-                    WHERE {join_condition}
-                )
-            """
-
-            job_check_exist = self.client.query(query_check_exist)
-            
-            existing_rows = list(job_check_exist.result())
-            
-            existing_count = existing_rows[0]["cnt"] if existing_rows else 0
-
-            if existing_count == 0:
-                
-                print(
-                    "⚠️ [PLUGIN] Applied UPSERT conflict handling but no matching composite keys found in Google BigQuery table "
-                    f"{direction} then existing rows deletion via temporary table will be skipped."
-                )
-                
-                return
-            
-            print(
-                "🔍 [PLUGIN] Deleting "
-                f"{existing_count} existing row(s) in Google BigQuery table..."
-                f"{direction}..."
-            )          
-
             try:
-                
+
+                self.client.load_table_from_dataframe(
+                    df_to_delete,
+                    temp_table,
+                    job_config=bigquery.LoadJobConfig(
+                        write_disposition="WRITE_TRUNCATE"
+                    ),
+                ).result()
+
+                join_condition = " AND ".join(
+                    [f"main.{k} = temp.{k}" for k in keys]
+                )
+
+                query_check_exist = f"""
+                    SELECT COUNT(1) AS cnt
+                    FROM `{direction}` AS main
+                    WHERE EXISTS (
+                        SELECT 1
+                        FROM `{temp_table}` AS temp
+                        WHERE {join_condition}
+                    )
+                """
+
+                job_check_exist = self.client.query(query_check_exist)
+
+                existing_rows = list(job_check_exist.result())
+
+                existing_count = existing_rows[0]["cnt"] if existing_rows else 0
+
+                if existing_count == 0:
+
+                    print(
+                        "⚠️ [PLUGIN] Applied UPSERT conflict handling but no matching composite keys found in Google BigQuery table "
+                        f"{direction} then existing rows deletion via temporary table will be skipped."
+                    )
+
+                    return
+
+                print(
+                    "🔍 [PLUGIN] Deleting "
+                    f"{existing_count} existing row(s) in Google BigQuery table "
+                    f"{direction}..."
+                )
+
                 job_delete_exist = self.client.query(
                     f"""
                         DELETE FROM `{direction}` AS main
@@ -684,39 +691,39 @@ class internalGoogleBigqueryLoader:
                         )
                     """
                 )
-                
+
                 deleted_rows = job_delete_exist.result().num_dml_affected_rows or 0
 
                 print(
                     "✅ [PLUGIN] Successfully deleted "
                     f"{deleted_rows}/{existing_count} row(s) in Google BigQuery table "
-                    f"{direction} using temporary table contains "
-                    f"{keys} keys to delete."
+                    f"{direction} using temporary table containing "
+                    f"{keys} key(s)."
                 )
 
             finally:
-                
+
                 try:
-                    
+
                     print(
                         "🔄 [PLUGIN] Deleting temporary table "
                         f"{temp_table}..."
-                    )                 
-                    
-                    self.client.query(f"DROP TABLE `{temp_table}`").result()
-                    
+                    )
+
+                    self.client.query(f"DROP TABLE IF EXISTS `{temp_table}`").result()
+
                     print(
                         "✅ [PLUGIN] Successfully deleted temporary table "
                         f"{temp_table}."
                     )
-                
+
                 except Exception as e:
-                    
-                    raise RuntimeError (
+
+                    raise RuntimeError(
                         "❌ [PLUGIN] Failed to delete temporary table "
                         f"{temp_table} due to "
                         f"{e}."
-                    )
+                    ) from e
 
             return
 
@@ -725,7 +732,7 @@ class internalGoogleBigqueryLoader:
             f"{direction} due to unsupported conflict handling mode "
             f"{mode}."
         )
-    
+
     # 1.3.8. Write table data
     def _write_table_data(
         self,
@@ -733,9 +740,9 @@ class internalGoogleBigqueryLoader:
         df: pd.DataFrame,
         direction: str,
     ) -> None:
-        
+
         try:
-            
+
             print(
                 "🔍 [PLUGIN] Writing data into Google BigQuery table "
                 f"{direction} using default WRITE_APPEND mode..."
@@ -748,21 +755,21 @@ class internalGoogleBigqueryLoader:
                     write_disposition="WRITE_APPEND"
                 ),
             )
-            
+
             job.result()
-            
+
             written_rows = job.output_rows or 0
 
             print(
-                "✅ [PLUGIN] Successfully written "
+                "✅ [PLUGIN] Successfully wrote "
                 f"{written_rows}/{len(df)} row(s) to Google BigQuery table "
-                f"{direction} direction with WRITE_APPEND mode."
+                f"{direction} with WRITE_APPEND mode."
             )
 
         except Exception as e:
-            
+
             raise RuntimeError(
                 "❌ [PLUGIN] Failed to write data into Google BigQuery table "
                 f"{direction} due to "
-                f"{str(e)}."
-            )
+                f"{e}."
+            ) from e
