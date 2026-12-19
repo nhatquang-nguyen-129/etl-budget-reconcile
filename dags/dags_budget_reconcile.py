@@ -1,7 +1,7 @@
 import os
 import sys
 from pathlib import Path
-ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[2]
+ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT_FOLDER_LOCATION))
 
 import time
@@ -22,7 +22,7 @@ def dags_budget_reconcile(
     *,
     worksheet_name: str,
     spreadsheet_id: str,
-):
+) -> None:
     """
     DAG Orchestration for Budget Reconciliation
     ---
@@ -38,23 +38,21 @@ def dags_budget_reconcile(
     """
 
     print(
-        "🔄 [DAGS] Trigger to update Budget Reconciliation with worksheet_name " 
-        f"{worksheet_name} from spreadsheet_id "
-        f"{spreadsheet_id}..."
+        "🔄 [DAGS] Trigger to update Budget Reconciliation with worksheet_name "
+        f"{worksheet_name}..."
     )
 
     # ETL for Budget Allocation
     DAGS_BUDGET_ATTEMPTS = 3
 
     for attempt in range(1, DAGS_BUDGET_ATTEMPTS + 1):
-    
+
         # Extract
         try:
-            
+
             print(
                 "🔄 [DAGS] Triggering to extract Budget Allocation from worksheet_name "
-                f"{worksheet_name} in spreadsheet_id "
-                f"{spreadsheet_id} with "
+                f"{worksheet_name} with "
                 f"{attempt}/{DAGS_BUDGET_ATTEMPTS} attempt(s)..."
             )
 
@@ -66,39 +64,36 @@ def dags_budget_reconcile(
             break
 
         except Exception as e:
-            
+
             retryable = getattr(e, "retryable", False)
 
             print(
                 "⚠️ [DAGS] Failed to trigger Budget Allocation extraction from worksheet_name "
-                f"{worksheet_name} in spreadsheet_id "
-                f"{spreadsheet_id} with "
+                f"{worksheet_name} with "
                 f"{attempt}/{DAGS_BUDGET_ATTEMPTS} attempt(s) due to {e}."
             )
 
             if not retryable:
-                
+
                 raise RuntimeError(
                     "❌ [DAGS] Failed to trigger Budget Allocation extraction from worksheet_name "
-                    f"{worksheet_name} in spreadsheet_id "
-                    f"{spreadsheet_id} due to non-retryable error then DAG execution will be suspended."
+                    f"{worksheet_name} due to non-retryable error then DAG execution will be suspended."
                 ) from e
 
             if attempt == DAGS_BUDGET_ATTEMPTS:
-                
+
                 raise RuntimeError(
-                    "❌ [DAGS] Failed to trigger Budget Allocation extraction from worksheet_name " 
-                    f"{worksheet_name} in spreadsheet_id "
-                    f"{spreadsheet_id} and exceeded retry attempts then DAG execution will be suspended."
+                    "❌ [DAGS] Failed to trigger Budget Allocation extraction from worksheet_name "
+                    f"{worksheet_name} and exceeded retry attempts then DAG execution will be suspended."
                 ) from e
 
             wait_to_retry = 60 + (attempt - 1) * 30
-            
+
             print(
                 "🔄 [DAGS] Waiting "
                 f"{wait_to_retry} second(s) before retrying extraction..."
             )
-            
+
             time.sleep(wait_to_retry)
 
         # Transform
@@ -107,7 +102,10 @@ def dags_budget_reconcile(
         f"{len(df)} row(s)..."
     )
 
-    df = transform_budget_allocation(df)
+    df = transform_budget_allocation(
+        df,
+        worksheet_name,
+    )
 
         # Load
     _budget_allocation_direction = (
