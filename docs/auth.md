@@ -70,7 +70,7 @@ gcloud auth list
 ```
 
 - Check all accessible Google Cloud projects attached to the current ADC
-```bashß
+```bash
 gcloud projects list
 ```
 
@@ -172,15 +172,17 @@ https://www.googleapis.com/auth/cloud-platform
 
 - Enable **Cloud Run API** for container execution in the target Google Cloud project
 
-- Enable **Cloud Run API** for container execution in the target Google Cloud project
-
 - Enable **Google BigQuery API** for data warehouse access in the target Google Cloud project
+
+- Enable **Secret Manager API** for reading `spreadsheet_id` in the target Google Cloud project
+
+- Enable **Google Sheets API** for reading Budget Allocation in the target Google Cloud project
 
 ---
 
 ### Enable Service Account
 
-- Create a dedicated Google Cloud Platform's **Service Account** for pipeline_recon_ads
+- Create a dedicated Google Cloud Platform's **Service Account** for etl-budget-reconcile
 
 - Grant **Cloud Run Admin permissions** for required IAM Roles
 
@@ -196,4 +198,4 @@ https://www.googleapis.com/auth/cloud-platform
 
 - Add Service Account email `etl-budget-reconcile@YOUR_GCP_PROJECT_ID.iam.gserviceaccount.com`
 
-- Grant `Viewer` if read-only or `Editor` permission if writing back reconciliation results
+- Grant `Viewer` permission because the pipeline only reads the sheet with the `spreadsheets.readonly` scope and does not write back reconciliation results

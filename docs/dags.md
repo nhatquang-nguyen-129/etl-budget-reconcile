@@ -18,19 +18,25 @@
 
 ### Runtime Contract
 
- - The following environment variables `COMPANY`, `PROJECT`, `DEPARTMENT` and `ACCOUNT` must be provided
+- The following environment variables `COMPANY`, `PROJECT`, `DEPARTMENT`, `ACCOUNT` and `MODE` must be provided
 
-- The DAGS execution time logic is controlled externally by `main.py` with predefined runtime modes
+- The DAGS execution time logic is controlled externally by `main.py` with predefined runtime modes `thismonth` and `lastmonth` in `Asia/Ho_Chi_Minh` timezone
 
-- The resolved execution context is then passed to `dags_budget_reconcilie`
+- The resolved month is converted to `worksheet_name` in `m{MM}{YYYY}` format
+
+- The resolved execution context is then passed to `dags_budget_reconcile`
+
+- The DAG extracts with up to 3 attempt(s) for retryable errors, then transforms, loads and runs dbt with `tag:mart,tag:recon`
 
 ---
 
 ### Secret Management
 
-- `main.py` initializes Google Secret Manager client to resolves required secrets
+- `main.py` initializes Google Secret Manager client to resolve required secrets
 
 - `main.py` retrieves `spreadsheet_id` from `{COMPANY}_secret_{DEPARTMENT}_budget_account_id_{ACCOUNT}`
+
+- `spreadsheet_id` is never printed in logs or error messages, only `worksheet_name` is logged
 
 - `main.py` retrieves secrets from `projects/{PROJECT}/secrets/{SECRET_NAME}/versions/latest`
 
