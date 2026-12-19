@@ -1,7 +1,7 @@
 import os
 import sys
 from pathlib import Path
-ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[0]
+ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT_FOLDER_LOCATION))
 
 import argparse
@@ -22,19 +22,19 @@ if not all([
     COMPANY,
     PROJECT,
     DEPARTMENT,
-    ACCOUNT
+    ACCOUNT,
 ]):
-    
+
     raise EnvironmentError(
         "❌ [BACKFILL] Failed to execute Budget Reconciliation backfill due to missing required environment variables."
     )
 
-def backfill():
+def backfill() -> None:
     """
     Backfill Budget Reconciliation
     ---
     Principles:
-        1. Resolve execution time window form CLI argument --input_month
+        1. Resolve execution time window from CLI argument --input_month
         2. Validate OS environment variables
         3. Load secrets from GCP Secret Manager
         4. Resolve worksheet_name and spreadsheet_id
@@ -52,25 +52,26 @@ def backfill():
     parser.add_argument(
         "--input_month",
         required=True,
-        help="Input month in YYYY-MM format"
+        help="Input month in YYYY-MM format",
     )
 
     args = parser.parse_args()
 
     try:
-        
+
         input_month = datetime.strptime(
-            args.input_month, "%Y-%m"
+            args.input_month,
+            "%Y-%m",
         ).strftime("%Y-%m")
-    
-    except ValueError:
-    
+
+    except ValueError as e:
+
         raise ValueError(
             "❌ [BACKFILL] Failed to execute Budget Reconciliation backfill due to input_month must be in YYYY-MM format."
-        )
+        ) from e
 
     year, month = input_month.split("-")
-    
+
     month = month.zfill(2)
 
     worksheet_name = f"m{month}{year}"
@@ -87,11 +88,11 @@ def backfill():
 
     # Initialize Google Secret Manager
     try:
-        
+
         print(
             "🔍 [BACKFILL] Initialize Google Secret Manager client..."
         )
-        
+
         google_secret_client = secretmanager.SecretManagerServiceClient(
             client_options=ClientOptions(
                 api_endpoint="secretmanager.googleapis.com"
@@ -101,17 +102,17 @@ def backfill():
         print(
             "✅ [BACKFILL] Successfully initialized Google Secret Manager client."
         )
-    
+
     except Exception as e:
-        
+
         raise RuntimeError(
-            "❌ [BACKFILL] Failed to initialize Google Secret Manager client due to."
+            "❌ [BACKFILL] Failed to initialize Google Secret Manager client due to "
             f"{e}."
-        )
+        ) from e
 
     # Resolve spreadsheet_id from Google Secret Manager
     try:
-        
+
         secret_account_id = (
             f"{COMPANY}_secret_{DEPARTMENT}_budget_account_id_{ACCOUNT}"
         )
@@ -133,21 +134,20 @@ def backfill():
         spreadsheet_id = secret_account_response.payload.data.decode("utf-8")
 
         print(
-            "✅ [BACKFILL] Successfully retrieved Budget Allocation spreadsheet_id "
-            f"{spreadsheet_id} from Google Secret Manager."
+            "✅ [BACKFILL] Successfully retrieved Budget Allocation spreadsheet_id from Google Secret Manager."
         )
 
     except Exception as e:
-        
+
         raise RuntimeError(
             "❌ [BACKFILL] Failed to retrieve Budget Allocation spreadsheet_id from Google Secret Manager due to "
             f"{e}."
-        )
+        ) from e
 
     # Execute DAGS
     dags_budget_reconcile(
         worksheet_name=worksheet_name,
-        spreadsheet_id=spreadsheet_id
+        spreadsheet_id=spreadsheet_id,
     )
 
     # Entrypoint

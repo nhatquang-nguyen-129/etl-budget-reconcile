@@ -1,7 +1,7 @@
 import os
 import sys
 from pathlib import Path
-ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[0]
+ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT_FOLDER_LOCATION))
 
 import subprocess
@@ -9,8 +9,8 @@ import subprocess
 def dbt_budget_reconcile(
     *,
     google_cloud_project: str,
-    select: str
-):
+    select: str,
+) -> None:
     """
     DBT Execution for Budget Reconciliation
     ---
@@ -28,13 +28,15 @@ def dbt_budget_reconcile(
     cmd = [
         "dbt",
         "build",
-        "--profiles-dir", ".",
-        "--select", select,
-        "--no-write-json"
+        "--profiles-dir",
+        ".",
+        "--select",
+        select,
+        "--no-write-json",
     ]
 
     print(
-        f"🔄 [DBT] Executing dbt build for Budget Reconciliation "
+        "🔄 [DBT] Executing dbt build for Budget Reconciliation "
         f"{select} selector to Google Cloud Project "
         f"{google_cloud_project}..."
     )
@@ -48,7 +50,7 @@ def dbt_budget_reconcile(
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
-            bufsize=1
+            bufsize=1,
         )
 
         for line in process.stdout:
@@ -67,13 +69,13 @@ def dbt_budget_reconcile(
             )
 
         print(
-            f"✅ [DBT] Successfully executed dbt build for Budget Reconciliation "
+            "✅ [DBT] Successfully executed dbt build for Budget Reconciliation "
             f"{select} selector to Google Cloud Project "
             f"{google_cloud_project}."
         )
 
     except Exception as e:
-        
+
         raise RuntimeError(
             "❌ [DBT] Failed to execute dbt build for Budget Reconciliation "
             f"{select} selector to Google Cloud Project "

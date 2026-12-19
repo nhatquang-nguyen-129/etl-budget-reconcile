@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path
-ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[2]
+ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT_FOLDER_LOCATION))
 
 import pandas as pd
@@ -24,10 +24,10 @@ def load_budget_allocation(
     ---
     Returns:
         None
-    """    
+    """
 
     if df.empty:
-        
+
         print(
             "⚠️ [LOADER] Failed to load Budget Allocation due to no input DataFrame then loading will be suspended."
         )
