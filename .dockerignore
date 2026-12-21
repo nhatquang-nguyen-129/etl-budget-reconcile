@@ -1,0 +1,30 @@
+# Version control
+.git
+.gitignore
+
+# Python cache and virtual environments
+**/__pycache__
+**/*.py[cod]
+venv
+.venv
+env
+ENV
+.env
+
+# MacOS metadata
+**/.DS_Store
+
+# Local secrets used only by manual scripts
+auth/*.json
+
+# pip-tools output regenerated during Docker build
+requirements/*.txt
+
+# dbt artifacts
+dbt/target
+dbt/logs
+dbt/dbt_packages
+dbt/user.yml
+dbt/.user.yml
+logs
+target

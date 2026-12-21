@@ -1,23 +1,25 @@
 # Python utilities
-pytz; python_version >= "3.9"
+pytz==2026.2; python_version >= "3.9"
+requests==2.34.2; python_version >= "3.9"
 
 # Python libraries
-numpy; python_version >= "3.10"
-pandas; python_version >= "3.10"
-pyarrow; python_version >= "3.10"
+numpy==2.4.6; python_version >= "3.10"
+pandas==3.0.3; python_version >= "3.10"
+pyarrow==24.0.0; python_version >= "3.10"
 
 # Google Cloud core
-google-auth; python_version >= "3.9"
-google-api-core; python_version >= "3.9"
+google-auth==2.55.0; python_version >= "3.9"
+google-api-core==2.31.0; python_version >= "3.9"
 
 # Google BigQuery
-google-cloud-bigquery; python_version >= "3.9"
-google-cloud-bigquery-storage; python_version >= "3.9"
-google-cloud-secret-manager; python_version >= "3.9"
-pandas-gbq; python_version >= "3.9"
+google-cloud-bigquery==3.42.0; python_version >= "3.9"
+google-cloud-bigquery-storage==2.39.0; python_version >= "3.9"
+google-cloud-secret-manager==2.29.0; python_version >= "3.9"
+pandas-gbq==0.35.0; python_version >= "3.9"
 
 # Google Spreadsheets
-gspread; python_version >= "3.9"
+gspread==6.2.1; python_version >= "3.9"
 
 # dbt adapter
-dbt-bigquery; python_version >= "3.9"
+dbt-core==1.11.11; python_version >= "3.9"
+dbt-bigquery==1.11.1; python_version >= "3.9"

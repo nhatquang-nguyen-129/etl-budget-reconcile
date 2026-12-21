@@ -1,7 +1,7 @@
 import os
 import sys
 from pathlib import Path
-ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[1]
+ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[0]
 sys.path.append(str(ROOT_FOLDER_LOCATION))
 
 from datetime import datetime
@@ -24,14 +24,14 @@ if not all([
     PROJECT,
     DEPARTMENT,
     ACCOUNT,
-    MODE
+    MODE,
 ]):
-    
+
     raise EnvironmentError(
         "❌ [MAIN] Failed to execute Budget Reconciliation main entrypoint due to missing required environment variables."
     )
 
-def main():
+def main() -> None:
     """
     Main Budget Reconciliation entrypoint
     ---
@@ -42,10 +42,10 @@ def main():
         4. Resolve worksheet_name and spreadsheet_id
         5. Dispatch execution to DAG orchestrator
     ---
-    Return:
+    Returns:
         None
     """
-    
+
     print(
         "🔄 [MAIN] Triggering to execute Budget Reconciliation main entrypoint for "
         f"{ACCOUNT} account of "
@@ -57,39 +57,40 @@ def main():
 
     # Resolve input time range
     ICT = ZoneInfo("Asia/Ho_Chi_Minh")
-    
+
     today = datetime.now(ICT)
-    
+
     if MODE == "thismonth":
-    
+
         input_month = today.strftime("%Y-%m")
 
     elif MODE == "lastmonth":
-    
+
         if today.month == 1:
-    
+
             year = today.year - 1
-    
+
             month = 12
+
         else:
-    
+
             year = today.year
-    
+
             month = today.month - 1
 
         input_month = f"{year}-{str(month).zfill(2)}"
-    
+
     else:
-    
+
         raise ValueError(
             "⚠️ [MAIN] Failed to trigger Budget Reconciliation main entrypoint due to unsupported mode "
             f"{MODE}."
         )
 
     year, month = input_month.split("-")
-    
+
     month = month.zfill(2)
-    
+
     worksheet_name = f"m{month}{year}"
 
     print(
@@ -102,7 +103,7 @@ def main():
 
     # Initialize Google Secret Manager
     try:
-        
+
         print(
             "🔍 [MAIN] Initialize Google Secret Manager client..."
         )
@@ -116,25 +117,25 @@ def main():
         print(
             "✅ [MAIN] Successfully initialized Google Secret Manager client."
         )
-    
+
     except Exception as e:
-        
+
         raise RuntimeError(
-            "❌ [MAIN] Failed to initialize Google Secret Manager client due to."
+            "❌ [MAIN] Failed to initialize Google Secret Manager client due to "
             f"{e}."
-        )
-        
+        ) from e
+
     # Resolve spreadsheet_id from Google Secret Manager
     try:
-        
+
         secret_account_id = (
             f"{COMPANY}_secret_{DEPARTMENT}_budget_account_id_{ACCOUNT}"
         )
-        
+
         secret_account_name = (
             f"projects/{PROJECT}/secrets/{secret_account_id}/versions/latest"
         )
-        
+
         print(
             "🔍 [MAIN] Retrieving Budget Allocation secret_spreadsheet_id "
             f"{secret_account_name} from Google Secret Manager..."
@@ -144,25 +145,24 @@ def main():
             name=secret_account_name,
             timeout=10.0,
         )
-        
+
         spreadsheet_id = secret_account_response.payload.data.decode("utf-8")
-        
+
         print(
-            "✅ [MAIN] Successfully retrieved Budget Allocation spreadsheet_id "
-            f"{spreadsheet_id} from Google Secret Manager."
+            "✅ [MAIN] Successfully retrieved Budget Allocation spreadsheet_id from Google Secret Manager."
         )
-    
+
     except Exception as e:
-        
+
         raise RuntimeError(
             "❌ [MAIN] Failed to retrieve Budget Allocation spreadsheet_id from Google Secret Manager due to "
             f"{e}."
-        )     
+        ) from e
 
     # Execute DAGS
     dags_budget_reconcile(
         worksheet_name=worksheet_name,
-        spreadsheet_id=spreadsheet_id
+        spreadsheet_id=spreadsheet_id,
     )
 
     # Entrypoint

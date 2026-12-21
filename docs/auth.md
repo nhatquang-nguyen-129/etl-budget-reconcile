@@ -60,7 +60,7 @@ gcloud auth login
 - Allow applications using Application Default Credentials to access Google Sheets files stored in Google Drive by authenticating with the required OAuth scopes then accept the "Google hasn't verified this app" warning
 ```bash
 gcloud auth application-default login `
-  --client-id-file=oauth2_desktop_client.json `
+  --client-id-file=./auth/oauth2_desktop_client.json `
   --scopes="https://www.googleapis.com/auth/spreadsheets,https://www.googleapis.com/auth/drive.readonly,https://www.googleapis.com/auth/cloud-platform"
 ```
 
@@ -70,7 +70,7 @@ gcloud auth list
 ```
 
 - Check all accessible Google Cloud projects attached to the current ADC
-```bashß
+```bash
 gcloud projects list
 ```
 
@@ -122,7 +122,7 @@ gcloud --version
 - Allow applications using Application Default Credentials to access Google Sheets files stored in Google Drive by authenticating with the required OAuth scopes then accept the "Google hasn't verified this app" warning
 ```bash
 gcloud auth application-default login \
-  --client-id-file=oauth2_desktop_client.json \
+  --client-id-file=./auth/oauth2_desktop_client.json \
   --scopes="https://www.googleapis.com/auth/spreadsheets,https://www.googleapis.com/auth/drive.readonly,https://www.googleapis.com/auth/cloud-platform"
 ```
 
@@ -151,21 +151,38 @@ gcloud config get-value project
 gcloud auth application-default print-access-token
 ```
 
+---
+
+### Overwrite the existing ADC
+
+- ADC credentials are shared across local projects. 
+
+- Running gcloud auth application-default login for another ETL without including Google Sheets scopes may replace the current ADC token and remove previously granted permissions. 
+
+- If an ETL interacts with Google Sheets, always re-authenticate with the required scopes
+```bash
+https://www.googleapis.com/auth/spreadsheets
+https://www.googleapis.com/auth/drive.readonly
+https://www.googleapis.com/auth/cloud-platform
+```
+
 ## Cloud Run setup
 
 ### Enable minimum required APIs and services
 
 - Enable **Cloud Run API** for container execution in the target Google Cloud project
 
-- Enable **Cloud Run API** for container execution in the target Google Cloud project
-
 - Enable **Google BigQuery API** for data warehouse access in the target Google Cloud project
+
+- Enable **Secret Manager API** for reading `spreadsheet_id` in the target Google Cloud project
+
+- Enable **Google Sheets API** for reading Budget Allocation in the target Google Cloud project
 
 ---
 
 ### Enable Service Account
 
-- Create a dedicated Google Cloud Platform's **Service Account** for pipeline_recon_ads
+- Create a dedicated Google Cloud Platform's **Service Account** for etl-budget-reconcile
 
 - Grant **Cloud Run Admin permissions** for required IAM Roles
 
@@ -181,4 +198,4 @@ gcloud auth application-default print-access-token
 
 - Add Service Account email `etl-budget-reconcile@YOUR_GCP_PROJECT_ID.iam.gserviceaccount.com`
 
-- Grant `Viewer` if read-only or `Editor` permission if writing back reconciliation results
+- Grant `Viewer` permission because the pipeline only reads the sheet with the `spreadsheets.readonly` scope and does not write back reconciliation results

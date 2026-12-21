@@ -30,7 +30,7 @@ with spend as (
     from {{ ref('stg_ads_spend') }}
 ),
 
-budget as (
+budget_allocation as (
 
     select
         budget_group,
@@ -69,6 +69,60 @@ budget as (
         total_passed_time
 
     from {{ ref('stg_budget_allocation') }}
+),
+
+budget as (
+
+    select
+        budget_group,
+        region,
+        string_agg(distinct details, ' | ' order by details) as details,
+
+        category_level_1,
+        track,
+        pillar,
+        `group`,
+
+        platform,
+        objective,
+        optimization,
+
+        month,
+        year,
+
+        min(start_date) as start_date,
+        max(end_date)   as end_date,
+
+        sum(initial_budget)    as initial_budget,
+        sum(adjusted_budget)   as adjusted_budget,
+        sum(additional_budget) as additional_budget,
+        sum(actual_budget)     as actual_budget,
+
+        sum(grouped_marketing_budget)   as grouped_marketing_budget,
+        sum(grouped_supplier_budget)    as grouped_supplier_budget,
+        sum(grouped_store_budget)       as grouped_store_budget,
+        sum(grouped_ecommerce_budget)   as grouped_ecommerce_budget,
+        sum(grouped_recruitment_budget) as grouped_recruitment_budget,
+        sum(grouped_customer_budget)    as grouped_customer_budget,
+        sum(grouped_festival_budget)    as grouped_festival_budget,
+
+        coalesce(date_diff(max(end_date), min(start_date), day), 0) as total_effective_time,
+        max(total_passed_time)                                      as total_passed_time
+
+    from budget_allocation
+
+    group by
+        budget_group,
+        region,
+        category_level_1,
+        track,
+        pillar,
+        `group`,
+        platform,
+        objective,
+        optimization,
+        month,
+        year
 )
 
 select

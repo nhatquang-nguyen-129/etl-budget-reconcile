@@ -1,11 +1,11 @@
 import sys
 from pathlib import Path
-ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[2]
+ROOT_FOLDER_LOCATION = Path(__file__).resolve().parents[1]
 sys.path.append(str(ROOT_FOLDER_LOCATION))
 
 import pandas as pd
 
-from plugins.google_bigquery import internalGoogleBigqueryLoader
+from plugins.google_bigquery import InternalGoogleBigqueryLoader
 
 def load_budget_allocation(
     *,
@@ -24,10 +24,10 @@ def load_budget_allocation(
     ---
     Returns:
         None
-    """    
+    """
 
     if df.empty:
-        
+
         print(
             "⚠️ [LOADER] Failed to load Budget Allocation due to no input DataFrame then loading will be suspended."
         )
@@ -40,7 +40,7 @@ def load_budget_allocation(
         f"{direction}..."
     )
 
-    loader = internalGoogleBigqueryLoader()
+    loader = InternalGoogleBigqueryLoader()
 
     loader.load(
         df=df,

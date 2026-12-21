@@ -1,4 +1,4 @@
-# Data Build Tool for Budget Reconcilication
+# Data Build Tool for Budget Reconciliation
 
 ## Purpose
 
@@ -6,9 +6,9 @@
 
 - Used **dbt** only for SQL transformations and all ELT processes are handled upstream
 
-- Join Budget Reconciliation with multiple facts table separated by **month**
+- Union Budget Allocation raw tables of every **month**, department and account
 
-- Join Budget Reconciliation materialized table with advertising spend
+- Join Budget Allocation with campaign-level spend from every `_all_all_campaign_performance` mart of ad platform pipelines
 
 - Define final analytical grain and manage model dependencies using `ref()`
 
@@ -34,7 +34,7 @@ venv/scripts/activate
 
 - Install dbt adapter for Google BigQuery using the terminal
 ```bash
-pip install dbt-core dbt-bigquery
+pip install dbt-core==1.11.11 dbt-bigquery==1.11.1
 ```
 
 - Verify installation and check installed dbt version
@@ -64,7 +64,7 @@ source venv/bin/activate
 
 - Install dbt adapter for Google BigQuery using the terminal
 ```bash
-pip install dbt-core dbt-bigquery
+pip install dbt-core==1.11.11 dbt-bigquery==1.11.1
 ```
 
 - Verify installation and check installed dbt version
@@ -84,15 +84,15 @@ dbt --version
 ```bash
 {{ config(
     materialized='ephemeral',
-    tags=['stg', 'recon', 'spend']
+    tags=['recon', 'spend']
 ) }}
 ```
 
-- `models/int` is the intermediate layer with the responsibilty to combine staging models then join with dimensions and materialized as `ephemeral` with example:
+- `models/int` is the intermediate layer with the responsibility to aggregate budget rows by the 11 join keys (sum budgets, join distinct `details`, earliest `start_date`, latest `end_date`), join budget with spend using `FULL OUTER JOIN` so each key has exactly one row, then assign reconciliation status and materialized as `ephemeral` with example:
 ```bash
 {{ config(
     materialized='ephemeral',
-    tags=['int', 'recon', 'spend']
+    tags=['recon', 'spend']
 ) }}
 ```
 
@@ -134,7 +134,7 @@ User does not have permission to query table
 
 ### Manual Deployment for Windows
 
-- Complie only with no execution
+- Compile only with no execution
 ```bash
 dbt compile
 ```
@@ -154,14 +154,14 @@ $env:ACCOUNT="your-account"
 dbt build `
   --project-dir dbt `
   --profiles-dir dbt `
-  --select tag:mart
+  --select tag:mart,tag:recon
 ```
 
 ---
 
 ### Manual Deployment for MacOS
 
-- Complie only with no execution
+- Compile only with no execution
 ```bash
 dbt compile
 ```
@@ -178,20 +178,20 @@ export COMPANY="your-company-in-short"
 export DEPARTMENT="your-department"
 export ACCOUNT="your-account"
 
-dbt build `
-  --project-dir dbt `
-  --profiles-dir dbt `
-  --select tag:mart
+dbt build \
+  --project-dir dbt \
+  --profiles-dir dbt \
+  --select tag:mart,tag:recon
 ```
 
 ---
 
 ### Deployment with DAGs
 
-- Using Python `subprocess` to call dbt for each stream
+- Using Python `subprocess` to call dbt after Budget Allocation is loaded
 ```bash
-dbt_budget_reconcilie(
+dbt_budget_reconcile(
     google_cloud_project=PROJECT,
-    select="tag:mart",
+    select="tag:mart,tag:recon",
 )
 ```
